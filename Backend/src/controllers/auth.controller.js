@@ -4,6 +4,15 @@ const redis = require('../config/cache')
 const bcrypt = require('bcryptjs')
 const jwt = require('jsonwebtoken')
 
+const isProduction = process.env.NODE_ENV === "production";
+
+const cookieOptions = {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? "none" : "lax",
+    maxAge: 24 * 60 * 60 * 1000
+};
+
 async function registerUser(req, res) {
     const { username, email, password } = req.body
 
@@ -39,7 +48,7 @@ async function registerUser(req, res) {
         }
     )
 
-    res.cookie('token', token)
+    res.cookie('token', token, cookieOptions)
 
     return res.status(201).json({
         message: "User registered successfully",
@@ -86,7 +95,7 @@ async function loginUser(req, res) {
         }
     )
 
-    res.cookie('token', token)
+    res.cookie('token', token, cookieOptions)
 
     return res.status(201).json({
         message: "User logged in successfully",
@@ -108,7 +117,12 @@ async function getMe(req, res) {
 
 async function logoutUser(req, res) {
     const token = req.cookies.token
-    res.clearCookie('token')
+    
+    res.clearCookie('token', {
+        httpOnly: true,
+        secure: isProduction,
+        sameSite: isProduction ? "none" : "lax"
+    })
 
     await redis.set(token, Date.now().toString(), 'EX', 60 * 60 * 24)
 
