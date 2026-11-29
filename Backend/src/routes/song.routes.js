@@ -8,7 +8,7 @@ const router = express.Router()
 /**
  * POST /api/songs/
  */
-router.post("/", upload.single("song"), songController.uploadSong)
+router.post("/", upload, songController.uploadSong)
 
 router.get('/', songController.getSong)
 

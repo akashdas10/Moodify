@@ -6,7 +6,11 @@ const api = axios.create({
 })
 
 export async function getSong ({ mood }) {
-    const response = await api.get("/api/songs?mood=" + mood)
-    console.log(response)
+    const response = await api.get("/api/songs", { params: { mood } })
+    return response.data
+}
+
+export async function uploadSong (formData) {
+    const response = await api.post("/api/songs", formData)
     return response.data
 }

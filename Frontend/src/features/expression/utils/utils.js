@@ -5,15 +5,18 @@ import {
 
 export const init = async ({ landmarkerRef, videoRef, streamRef }) => {
   if (!videoRef?.current || !navigator.mediaDevices?.getUserMedia) {
-    return;
+    return undefined;
   }
 
+  const video = videoRef.current;
+  let landmarker;
+  let stream;
   try {
     const vision = await FilesetResolver.forVisionTasks(
       "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm"
     );
 
-    landmarkerRef.current = await FaceLandmarker.createFromOptions(vision, {
+    landmarker = await FaceLandmarker.createFromOptions(vision, {
       baseOptions: {
         modelAssetPath:
           "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
@@ -22,16 +25,29 @@ export const init = async ({ landmarkerRef, videoRef, streamRef }) => {
       runningMode: "VIDEO",
       numFaces: 1,
     });
+    landmarkerRef.current = landmarker;
 
-    streamRef.current = await navigator.mediaDevices.getUserMedia({ video: true });
+    stream = await navigator.mediaDevices.getUserMedia({ video: true });
+    streamRef.current = stream;
 
-    if (videoRef.current) {
-      videoRef.current.srcObject = streamRef.current;
-      videoRef.current.muted = true;
-      await videoRef.current.play().catch(() => {});
-    }
+    video.srcObject = stream;
+    video.muted = true;
+    await video.play().catch(() => {});
+
+    return () => {
+      landmarker.close();
+      stream.getTracks().forEach((track) => track.stop());
+      if (video.srcObject === stream) video.srcObject = null;
+      if (landmarkerRef.current === landmarker) landmarkerRef.current = null;
+      if (streamRef.current === stream) streamRef.current = null;
+    };
   } catch (error) {
+    landmarker?.close();
+    stream?.getTracks().forEach((track) => track.stop());
+    if (landmarkerRef.current === landmarker) landmarkerRef.current = null;
+    if (streamRef.current === stream) streamRef.current = null;
     console.error("Failed to initialize face expression detector:", error);
+    return undefined;
   }
 };
 
@@ -58,7 +74,7 @@ export const detect = ({ landmarkerRef, videoRef, setExpression }) => {
     const frownLeft = getScore("mouthFrownLeft");
     const frownRight = getScore("mouthFrownRight");
 
-    let currentExpression = "Neutral";
+    let currentExpression = null;
 
     if (smileLeft > 0.3 && smileRight > 0.3) {
       currentExpression = "happy";
@@ -68,7 +84,7 @@ export const detect = ({ landmarkerRef, videoRef, setExpression }) => {
       currentExpression = "sad";
     }
 
-    setExpression(currentExpression);
+    setExpression(currentExpression || "neutral");
     return currentExpression;
   } catch (error) {
     console.error("Face detection failed:", error);

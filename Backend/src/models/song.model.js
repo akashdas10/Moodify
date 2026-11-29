@@ -13,8 +13,13 @@ const songSchema = new mongoose.Schema({
         type: String,
         required: true
     },
+    artist: {
+        type: String,
+        default: ""
+    },
     mood: {
         type: String,
+        required: true,
         enum: {
             values: [ "sad", "happy", "surprised" ],
             message: "Enum this is"
